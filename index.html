@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Engineering Decision Latency — The Hidden Bottleneck in Advanced Manufacturing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f8f7f4; --fg: #0e0e0c; --mid: #6b6b65; --dim: #aaa9a2;
+  --accent: #c8462b; --border: #e2e0d9;
+  --mono: 'DM Mono', monospace; --serif: 'EB Garamond', Georgia, serif;
+}
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--fg); font-family: var(--serif); font-size: 18px; line-height: 1.7; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 3rem; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color 0.3s, background 0.3s, color 0.3s; }
+nav.scrolled { border-color: var(--border); }
+nav.on-dark { background: var(--fg); color: var(--bg); border-color: rgba(248,247,244,0.1); }
+.nav-mark { font-family: var(--mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mid); }
+nav.on-dark .nav-mark { color: rgba(248,247,244,0.7); }
+.nav-links { display: flex; gap: 2.5rem; list-style: none; }
+.nav-links a { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mid); text-decoration: none; transition: color 0.2s; }
+.nav-links a:hover { color: var(--fg); }
+nav.on-dark .nav-links a { color: rgba(248,247,244,0.45); }
+nav.on-dark .nav-links a:hover { color: #f8f7f4; }
+#hero { min-height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; padding: 0; position: relative; }
+.hero-inner { max-width: 880px; margin: 0 auto; padding: 0 2rem 5rem; width: 100%; }
+.hero-eyebrow { font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem; opacity: 0; animation: fadeUp 0.8s 0.2s forwards; }
+.hero-title { font-family: var(--serif); font-size: clamp(3rem, 6.4vw, 5.4rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.02em; margin-bottom: 2rem; opacity: 0; animation: fadeUp 0.8s 0.35s forwards; }
+.hero-title em { font-style: italic; color: var(--accent); }
+.hero-sub { font-family: var(--serif); font-size: 1.15rem; color: var(--mid); max-width: 620px; line-height: 1.75; opacity: 0; animation: fadeUp 0.8s 0.5s forwards; }
+.hero-scroll { position: absolute; bottom: 2.5rem; right: 3rem; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dim); writing-mode: vertical-rl; display: flex; align-items: center; gap: 0.6rem; opacity: 0; animation: fadeIn 1s 1s forwards; }
+.hero-scroll::after { content: ''; width: 1px; height: 40px; background: var(--dim); }
+section { padding: 7rem 0; }
+.container { max-width: 880px; margin: 0 auto; padding: 0 2rem; }
+.container-wide { max-width: 1100px; margin: 0 auto; padding: 0 2rem; }
+.label { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-bottom: 2.5rem; display: flex; align-items: center; gap: 1rem; }
+.label::after { content: ''; flex: 1; height: 1px; background: var(--border); max-width: 60px; }
+hr { border: none; border-top: 1px solid var(--border); margin: 0; }
+
+/* 02 — concept (dark) */
+#concept { background: var(--fg); color: var(--bg); }
+#concept .label { color: rgba(248,247,244,0.3); }
+#concept .label::after { background: rgba(248,247,244,0.12); }
+.concept-intro { font-size: clamp(1.5rem, 2.8vw, 2.1rem); font-weight: 400; line-height: 1.55; margin-bottom: 4rem; color: rgba(248,247,244,0.88); max-width: 720px; }
+.concept-intro strong { color: #f8f7f4; }
+.concept-intro em { font-style: italic; color: var(--accent); }
+.defn-block { border-left: 2px solid var(--accent); padding: 0.4rem 0 0.4rem 2rem; margin-bottom: 4rem; max-width: 780px; }
+.defn-block .term { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.8rem; }
+.defn-block .body { font-family: var(--serif); font-size: clamp(1.2rem, 2vw, 1.5rem); font-style: italic; line-height: 1.5; color: rgba(248,247,244,0.9); }
+.defn-block .body strong { font-style: normal; color: #f8f7f4; }
+.defn-block .body em { color: var(--accent); }
+.evidence-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid rgba(248,247,244,0.1); margin-bottom: 4rem; }
+.evidence-item-dark { display: grid; grid-template-columns: 2.5rem 1fr auto; gap: 1.5rem; align-items: baseline; padding: 1.6rem 0; border-bottom: 1px solid rgba(248,247,244,0.1); }
+.ev-num { font-family: var(--mono); font-size: 0.58rem; color: rgba(248,247,244,0.25); letter-spacing: 0.1em; }
+.ev-text-dark { font-size: 1rem; color: rgba(248,247,244,0.75); line-height: 1.65; }
+.ev-text-dark strong { color: #f8f7f4; font-weight: 600; }
+.ev-text-dark em { font-style: italic; color: var(--accent); }
+.ev-source { font-family: var(--mono); font-size: 0.55rem; color: rgba(248,247,244,0.22); letter-spacing: 0.08em; text-align: right; white-space: nowrap; }
+
+/* 03 — why (light warm) */
+#why { background: #f0ede6; }
+#why .label::after { background: var(--border); }
+.why-intro { font-size: clamp(1.4rem, 2.5vw, 2rem); font-weight: 400; line-height: 1.55; margin-bottom: 4rem; }
+.why-intro em { font-style: italic; color: var(--accent); }
+.gap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); margin-bottom: 4rem; }
+.gap-card { background: #f0ede6; padding: 2.5rem; }
+.gap-card.miss { background: rgba(200,70,43,0.04); }
+.gap-tag { font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-bottom: 1.2rem; }
+.gap-card.miss .gap-tag { color: var(--accent); }
+.gap-q { font-family: var(--serif); font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-weight: 500; line-height: 1.2; margin-bottom: 1rem; letter-spacing: -0.01em; }
+.gap-q em { font-style: italic; color: var(--accent); }
+.gap-desc { font-size: 0.95rem; color: var(--mid); line-height: 1.7; }
+.gap-desc strong { color: var(--fg); }
+.forces-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--border); margin-bottom: 4rem; }
+.force-item { padding: 2.5rem 1.8rem 2.5rem 0; border-right: 1px solid var(--border); }
+.force-item:last-child { border-right: none; padding-right: 0; }
+.force-item + .force-item { padding-left: 1.8rem; }
+.force-n { font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.14em; color: var(--accent); margin-bottom: 0.8rem; text-transform: uppercase; }
+.force-t { font-family: var(--serif); font-size: 1.3rem; font-weight: 500; line-height: 1.25; margin-bottom: 0.6rem; }
+.force-t em { font-style: italic; color: var(--accent); }
+.force-d { font-size: 0.92rem; color: var(--mid); line-height: 1.65; }
+.consequence-block { border: 1px solid var(--border); padding: 2.5rem 3rem; background: var(--bg); }
+.consequence-title { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin-bottom: 1.5rem; }
+.consequence-item { display: flex; align-items: baseline; gap: 1.2rem; padding: 1rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; color: var(--mid); }
+.consequence-item:last-child { border-bottom: none; }
+.consequence-item::before { content: '\2192'; font-family: var(--mono); color: var(--accent); flex-shrink: 0; font-size: 0.75rem; }
+.consequence-item strong { color: var(--fg); }
+.pull-quote { border-left: 2px solid var(--accent); padding: 1.5rem 0 1.5rem 2.5rem; margin: 4rem 0 0; }
+.pull-quote p { font-family: var(--serif); font-size: clamp(1.2rem, 2vw, 1.6rem); font-style: italic; font-weight: 400; line-height: 1.55; color: var(--fg); }
+.pull-quote p em { color: var(--accent); }
+.pull-quote cite { display: block; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); font-style: normal; margin-top: 1rem; }
+
+/* 04 — anatomy (sticky scroll exploded view) — copied from 66 */
+#anatomy { background: var(--bg); padding: 0; position: relative; }
+.anatomy-track { position: relative; height: 360vh; }
+.anatomy-stage { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: 1fr 1fr; align-items: center; max-width: 1200px; margin: 0 auto; padding: 0 3rem; overflow: hidden; }
+.anatomy-copy { position: relative; z-index: 2; }
+.anatomy-copy .label { margin-bottom: 1.8rem; }
+.anatomy-title { font-family: var(--serif); font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; margin-bottom: 1.5rem; }
+.anatomy-title em { font-style: italic; color: var(--accent); }
+.anatomy-sub { font-size: 1rem; color: var(--mid); line-height: 1.75; max-width: 440px; margin-bottom: 2.5rem; }
+.anatomy-legend { display: flex; flex-direction: column; gap: 0.4rem; border-top: 1px solid var(--border); padding-top: 1.2rem; }
+.leg-row { display: grid; grid-template-columns: 1.8rem 1fr auto; gap: 0.9rem; align-items: baseline; padding: 0.5rem 0; font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.08em; color: var(--mid); text-transform: uppercase; transition: color 0.3s, opacity 0.3s; opacity: 0.45; }
+.leg-row.on { color: var(--fg); opacity: 1; }
+.leg-row .ln { color: var(--dim); }
+.leg-row.on .ln { color: var(--accent); }
+.leg-row .tag { font-family: var(--mono); font-size: 0.54rem; color: var(--dim); letter-spacing: 0.06em; }
+.leg-row.on .tag { color: var(--accent); }
+.anatomy-scene { position: relative; height: 100%; perspective: 1800px; perspective-origin: 50% 40%; }
+.anatomy-scene .glow { position: absolute; inset: 18% 8%; background: radial-gradient(ellipse at center, rgba(200,70,43,0.14), transparent 65%); filter: blur(28px); }
+.anatomy-scene .floor { position: absolute; left: 50%; bottom: 14%; width: 520px; height: 60px; margin-left: -260px; background: radial-gradient(ellipse at center, rgba(14,14,12,0.55), transparent 70%); filter: blur(18px); transform: rotateX(70deg); pointer-events: none; }
+.layers { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(62deg) rotateZ(-18deg); }
+.layer { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; transform-style: preserve-3d; will-change: transform; transition: filter 0.4s; }
+.layer svg { width: 100%; height: 100%; display: block; filter:
+  drop-shadow(0 1px 0 rgba(255,255,255,0.06))
+  drop-shadow(0 2px 0 rgba(14,14,12,0.55))
+  drop-shadow(0 4px 0 rgba(14,14,12,0.4))
+  drop-shadow(0 50px 36px rgba(14,14,12,0.45))
+  drop-shadow(0 18px 14px rgba(14,14,12,0.28)); }
+.layer .caption { position: absolute; left: 105%; top: 50%; transform: translateY(-50%) rotateZ(12deg) rotateX(-58deg); font-family: var(--mono); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mid); white-space: nowrap; opacity: 0; transition: opacity 0.5s; }
+.layer .caption::before { content: ''; display: inline-block; width: 28px; height: 1px; background: var(--accent); margin-right: 0.7rem; vertical-align: middle; }
+.layer.show-caption .caption { opacity: 1; }
+.scroll-hint { position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; opacity: 0.7; }
+@media (max-width: 880px) {
+  .anatomy-stage { grid-template-columns: 1fr; padding: 6rem 1.5rem 2rem; }
+  .anatomy-scene { height: 50vh; }
+  .layer { width: 200px; height: 200px; margin: -100px 0 0 -100px; }
+  .layer .caption { display: none; }
+}
+
+/* solution (dark) */
+#solution { background: var(--fg); color: var(--bg); }
+#solution .label { color: rgba(248,247,244,0.3); }
+#solution .label::after { background: rgba(248,247,244,0.12); }
+.solution-one-liner { font-family: var(--serif); font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 400; line-height: 1.5; margin-bottom: 3rem; color: rgba(248,247,244,0.9); }
+.solution-one-liner em { font-style: italic; color: var(--accent); }
+.solution-detail { font-family: var(--serif); font-size: 0.98rem; color: rgba(248,247,244,0.5); line-height: 1.9; max-width: 640px; padding-left: 2rem; border-left: 1px solid rgba(248,247,244,0.12); }
+.solution-detail em { color: var(--accent); font-style: italic; }
+.solution-detail strong { color: #f8f7f4; font-weight: 500; }
+
+/* closing */
+#closing { background: var(--fg); color: var(--bg); text-align: center; padding: 9rem 2rem; }
+.closing-kicker { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(248,247,244,0.28); margin-bottom: 2rem; }
+.closing-title { font-family: var(--serif); font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 400; line-height: 1.3; max-width: 760px; margin: 0 auto; color: rgba(248,247,244,0.9); }
+.closing-title em { font-style: italic; color: var(--accent); }
+
+footer { padding: 2rem 3rem; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg); }
+.footer-mark { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.1em; color: var(--dim); }
+.footer-mark em { color: var(--accent); font-style: italic; }
+
+#fs-btn { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 200; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 18px rgba(14,14,12,0.12); transition: background 0.2s, color 0.2s, transform 0.2s; }
+#fs-btn:hover { background: var(--fg); color: var(--bg); transform: scale(1.06); }
+#fs-btn svg { width: 16px; height: 16px; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.75s ease, transform 0.75s ease; }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 680px) {
+  nav { padding: 1rem 1.5rem; }
+  .nav-links { display: none; }
+  .gap-grid { grid-template-columns: 1fr; }
+  .forces-row { grid-template-columns: 1fr; }
+  .force-item { border-right: none; border-bottom: 1px solid var(--border); padding: 1.8rem 0 !important; }
+  .evidence-item-dark { grid-template-columns: 2rem 1fr; }
+  .ev-source { display: none; }
+  footer { flex-direction: column; gap: 0.5rem; text-align: center; }
+  .hero-scroll { display: none; }
+}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <span class="nav-mark">Engineering Decision Latency</span>
+  <ul class="nav-links">
+    <li><a href="#concept">Concept</a></li>
+    <li><a href="#why">Why</a></li>
+    <li><a href="#anatomy">Anatomy</a></li>
+    <li><a href="#solution">Direction</a></li>
+  </ul>
+</nav>
+
+<!-- 01 — HERO -->
+<section id="hero">
+  <div class="hero-inner">
+    <p class="hero-eyebrow">Advanced Manufacturing &middot; Aerospace &middot; Defense &middot; EVs &middot; Semiconductors</p>
+    <h1 class="hero-title">The factories got smarter.<br /><em>The decisions didn&apos;t.</em></h1>
+    <p class="hero-sub">Advanced manufacturing is becoming increasingly interconnected and digitally complex &mdash; yet operational coordination still depends on fragmented human decision-making across departments. The bottleneck is no longer machinery. It is understanding.</p>
+  </div>
+  <span class="hero-scroll">Scroll</span>
+</section>
+
+<hr />
+
+<!-- 02 — CONCEPT (dark) -->
+<section id="concept">
+  <div class="container">
+    <p class="label">01 &mdash; The hidden bottleneck</p>
+    <p class="concept-intro reveal">
+      A single engineering change in an aerospace or EV programme can move through <strong>suppliers, tooling, machining, logistics, inspection, compliance, and delivery schedules</strong> &mdash; and most of the organisation only learns about each downstream effect <em>after</em> it has already started causing damage.
+    </p>
+
+    <div class="defn-block reveal">
+      <div class="term">Definition</div>
+      <p class="body"><strong>Engineering Decision Latency</strong> &mdash; the delay between an engineering change occurring and the organisation fully understanding its <em>downstream operational consequences</em>.</p>
+    </div>
+
+    <p class="label" style="color: rgba(248,247,244,0.3);">What this latency actually looks like</p>
+    <div class="evidence-list reveal">
+      <div class="evidence-item-dark">
+        <span class="ev-num">01</span>
+        <p class="ev-text-dark">One ECN changes a tolerance &mdash; <strong>three weeks later</strong> a Tier-2 supplier discovers their tooling no longer holds spec. <em>The schedule already slipped.</em></p>
+        <span class="ev-source">Aerospace &middot; observed</span>
+      </div>
+      <div class="evidence-item-dark">
+        <span class="ev-num">02</span>
+        <p class="ev-text-dark">A material substitution clears engineering review &mdash; but <strong>compliance and inspection</strong> only flag the qualification gap weeks later, after parts ship.</p>
+        <span class="ev-source">Defense &middot; observed</span>
+      </div>
+      <div class="evidence-item-dark">
+        <span class="ev-num">03</span>
+        <p class="ev-text-dark">A battery cell revision in EVs ripples into <strong>logistics, thermal validation, and warranty actuarials</strong> &mdash; each department times its own discovery cycle.</p>
+        <span class="ev-source">EV programmes</span>
+      </div>
+      <div class="evidence-item-dark">
+        <span class="ev-num">04</span>
+        <p class="ev-text-dark">In semiconductors a process tweak shifts yield curves &mdash; <strong>inventory and customer commitments</strong> only catch up after the financial quarter closes.</p>
+        <span class="ev-source">Fab operations</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr style="border-color: rgba(248,247,244,0.1);" />
+
+<!-- 03 — WHY -->
+<section id="why">
+  <div class="container">
+    <p class="label">02 &mdash; Why the latency persists</p>
+    <p class="why-intro reveal">
+      ERP and PLM are excellent <em>systems of record.</em> They store the change, route the approval, version the BOM. But none of them <em>reason</em> about what the change will do once it enters the operating system of the factory.
+    </p>
+
+    <div class="gap-grid reveal">
+      <div class="gap-card">
+        <div class="gap-tag">Today &middot; ERP / PLM / MES</div>
+        <div class="gap-q">They answer<br />&ldquo;<em>what changed?</em>&rdquo;</div>
+        <p class="gap-desc">Records of state. <strong>The revision, the delta, the approval trail</strong> &mdash; captured well, stored in their respective silos.</p>
+      </div>
+      <div class="gap-card miss">
+        <div class="gap-tag">Missing</div>
+        <div class="gap-q">None of them answer<br />&ldquo;<em>what will this affect?</em>&rdquo;</div>
+        <p class="gap-desc">No system reasons across <strong>suppliers, tooling, machining, logistics, inspection and compliance</strong> to project the consequence before it propagates.</p>
+      </div>
+    </div>
+
+    <p class="label">Three forces making it worse &mdash; and accelerating</p>
+    <div class="forces-row reveal">
+      <div class="force-item">
+        <div class="force-n">F &middot; 01</div>
+        <div class="force-t">Complexity outpaces <em>human coordination.</em></div>
+        <div class="force-d">Programmes now span thousands of parts and suppliers. No individual, no committee, can hold the full ripple in their head.</div>
+      </div>
+      <div class="force-item">
+        <div class="force-n">F &middot; 02</div>
+        <div class="force-t">Global supply chains <em>multiply dependencies.</em></div>
+        <div class="force-d">A change in one country&apos;s tooling cascades through tiers, customs regimes, and qualification cycles before the originator hears about it.</div>
+      </div>
+      <div class="force-item">
+        <div class="force-n">F &middot; 03</div>
+        <div class="force-t">Cycles compress <em>faster than learning loops.</em></div>
+        <div class="force-d">Aerospace and EV programmes now iterate on timelines that don&apos;t leave room for organisations to re-learn impact by trial.</div>
+      </div>
+    </div>
+
+    <div class="consequence-block reveal">
+      <p class="consequence-title">Downstream cost of delayed understanding</p>
+      <div class="consequence-item"><strong>Rework</strong> &mdash; parts already in flight against an outdated revision</div>
+      <div class="consequence-item"><strong>Production disruption</strong> &mdash; lines stopped while implications are reconstructed by hand</div>
+      <div class="consequence-item"><strong>Inventory waste</strong> &mdash; raw stock and WIP rendered obsolete by changes upstream</div>
+      <div class="consequence-item"><strong>Compliance exposure</strong> &mdash; qualification gaps surfaced after shipment, not before</div>
+      <div class="consequence-item"><strong>Financial loss</strong> &mdash; margin and delivery commitments absorbed silently across departments</div>
+    </div>
+
+    <div class="pull-quote reveal">
+      <p>The core issue isn&apos;t a lack of data. The data exists, scattered across systems. What&apos;s missing is <em>organisational cognition</em> &mdash; the layer that reasons across them.</p>
+      <cite>The problem, in one sentence</cite>
+    </div>
+  </div>
+</section>
+
+<hr />
+
+<!-- 04 — ANATOMY (sticky scroll exploded) + solution + close -->
+<section id="anatomy">
+  <div class="anatomy-track">
+    <div class="anatomy-stage">
+      <div class="anatomy-copy">
+        <p class="label">03 &mdash; Inside a single change</p>
+        <h2 class="anatomy-title">One ECN. <em>An entire aircraft has to re-think itself.</em></h2>
+        <p class="anatomy-sub">A single engineering change in an airframe programme propagates through six systems &mdash; each owned by a different function, each discovering the impact on its own clock. The gap between the change and the full operational picture is the latency.</p>
+        <div class="anatomy-legend">
+          <div class="leg-row" data-leg="0"><span class="ln">01</span><span>Engineering change issued</span><span class="tag">ECN</span></div>
+          <div class="leg-row" data-leg="1"><span class="ln">02</span><span>Suppliers &middot; tooling</span><span class="tag">Tier 1&ndash;n</span></div>
+          <div class="leg-row" data-leg="2"><span class="ln">03</span><span>Machining &middot; assembly</span><span class="tag">Shop floor</span></div>
+          <div class="leg-row" data-leg="3"><span class="ln">04</span><span>Logistics &middot; inventory</span><span class="tag">Flow</span></div>
+          <div class="leg-row" data-leg="4"><span class="ln">05</span><span>Inspection &middot; compliance</span><span class="tag">Quality</span></div>
+          <div class="leg-row" data-leg="5"><span class="ln">06</span><span>Delivery schedule</span><span class="tag">Commitment</span></div>
+        </div>
+      </div>
+      <div class="anatomy-scene">
+        <div class="glow"></div>
+        <div class="floor"></div>
+        <div class="layers" id="layers">
+          <!-- Each layer = same top-down aircraft silhouette, different system highlighted.
+               Plane path: nose at top (y=24), tail at bottom (y=256). Horizontal wings centre y=140. -->
+          <div class="layer" data-i="0">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p0body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3a4148"/>
+                  <stop offset="100%" stop-color="#13161a"/>
+                </linearGradient>
+              </defs>
+              <!-- plane silhouette: fuselage + swept wings + tail -->
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p0body)" stroke="rgba(248,247,244,0.18)" stroke-width="0.8"/>
+              <!-- nose / cockpit highlighted -->
+              <path d="M 140 26 L 148 56 L 132 56 Z" fill="#c8462b" opacity="0.9"/>
+              <circle cx="140" cy="50" r="4" fill="#0e0e0c" stroke="#c8462b" stroke-width="1.2"/>
+              <text x="140" y="92" text-anchor="middle" font-family="DM Mono,monospace" font-size="7" fill="#c8462b" letter-spacing="1.5">ECN</text>
+              <text x="140" y="102" text-anchor="middle" font-family="DM Mono,monospace" font-size="6" fill="rgba(248,247,244,0.55)">REV 04</text>
+            </svg>
+            <span class="caption">Engineering change</span>
+          </div>
+          <div class="layer" data-i="1">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p1body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#d6d2c2"/>
+                  <stop offset="100%" stop-color="#7a7768"/>
+                </linearGradient>
+              </defs>
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p1body)" stroke="rgba(14,14,12,0.3)" stroke-width="0.8"/>
+              <!-- supplier nodes scattered across wings + fuselage -->
+              <g fill="#c8462b">
+                <circle cx="55" cy="166" r="3.5"/><circle cx="90" cy="158" r="3.5"/><circle cx="220" cy="166" r="3.5"/><circle cx="185" cy="158" r="3.5"/>
+                <circle cx="140" cy="80" r="3"/><circle cx="140" cy="180" r="3"/><circle cx="140" cy="230" r="3"/>
+              </g>
+              <g stroke="#c8462b" stroke-width="0.8" opacity="0.45" fill="none">
+                <line x1="55" y1="166" x2="90" y2="158"/><line x1="90" y1="158" x2="140" y2="180"/>
+                <line x1="220" y1="166" x2="185" y2="158"/><line x1="185" y1="158" x2="140" y2="180"/>
+                <line x1="140" y1="80" x2="140" y2="180"/>
+              </g>
+            </svg>
+            <span class="caption">Suppliers &amp; tooling</span>
+          </div>
+          <div class="layer" data-i="2">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p2body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#b8b4a2"/>
+                  <stop offset="100%" stop-color="#5a5648"/>
+                </linearGradient>
+              </defs>
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p2body)" stroke="rgba(14,14,12,0.3)" stroke-width="0.8"/>
+              <!-- wing assembly highlight -->
+              <path d="M 30 158 L 130 118 L 130 142 L 30 172 Z" fill="#c8462b" opacity="0.55"/>
+              <path d="M 250 158 L 150 118 L 150 142 L 250 172 Z" fill="#c8462b" opacity="0.55"/>
+              <!-- rivet/fastener pattern on wings -->
+              <g fill="#1a1a18" opacity="0.8">
+                <circle cx="60" cy="166" r="1.5"/><circle cx="80" cy="161" r="1.5"/><circle cx="100" cy="156" r="1.5"/><circle cx="120" cy="151" r="1.5"/>
+                <circle cx="220" cy="166" r="1.5"/><circle cx="200" cy="161" r="1.5"/><circle cx="180" cy="156" r="1.5"/><circle cx="160" cy="151" r="1.5"/>
+              </g>
+            </svg>
+            <span class="caption">Machining &amp; assembly</span>
+          </div>
+          <div class="layer" data-i="3">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p3body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#9ab8d6"/>
+                  <stop offset="100%" stop-color="#3d5775"/>
+                </linearGradient>
+              </defs>
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p3body)" stroke="rgba(14,14,12,0.3)" stroke-width="0.8"/>
+              <!-- cargo / inventory flow through fuselage -->
+              <g fill="#0e0e0c" opacity="0.65">
+                <rect x="134" y="120" width="12" height="14" rx="1"/>
+                <rect x="134" y="140" width="12" height="14" rx="1"/>
+                <rect x="134" y="160" width="12" height="14" rx="1"/>
+                <rect x="134" y="180" width="12" height="14" rx="1"/>
+              </g>
+              <!-- flow arrow down fuselage -->
+              <path d="M 140 100 L 140 215" stroke="#c8462b" stroke-width="1.5" fill="none" stroke-dasharray="3 4" opacity="0.85"/>
+              <polygon points="140,222 134,212 146,212" fill="#c8462b"/>
+            </svg>
+            <span class="caption">Logistics &amp; inventory</span>
+          </div>
+          <div class="layer" data-i="4">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p4body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2d8a86"/>
+                  <stop offset="100%" stop-color="#0f4a48"/>
+                </linearGradient>
+              </defs>
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p4body)" stroke="rgba(248,247,244,0.18)" stroke-width="0.8"/>
+              <!-- tail empennage highlighted (inspection / cert focus) -->
+              <path d="M 82 224 L 130 200 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 Z" fill="#c8462b" opacity="0.55"/>
+              <!-- inspection markers around airframe -->
+              <g stroke="#f8f7f4" stroke-width="1.4" fill="none" opacity="0.85">
+                <circle cx="140" cy="80" r="6"/>
+                <circle cx="70" cy="164" r="5"/>
+                <circle cx="210" cy="164" r="5"/>
+                <circle cx="140" cy="232" r="6"/>
+              </g>
+              <g fill="#c8462b" opacity="0.9">
+                <circle cx="140" cy="80" r="1.8"/><circle cx="70" cy="164" r="1.5"/><circle cx="210" cy="164" r="1.5"/><circle cx="140" cy="232" r="1.8"/>
+              </g>
+            </svg>
+            <span class="caption">Inspection &amp; compliance</span>
+          </div>
+          <div class="layer" data-i="5">
+            <svg viewBox="0 0 280 280">
+              <defs>
+                <linearGradient id="p5body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#e3a86a"/>
+                  <stop offset="100%" stop-color="#7a4a18"/>
+                </linearGradient>
+              </defs>
+              <!-- motion / contrail behind plane -->
+              <g stroke="#c8462b" stroke-width="1" opacity="0.35" fill="none" stroke-dasharray="2 5">
+                <line x1="140" y1="262" x2="140" y2="278"/>
+                <line x1="105" y1="240" x2="80" y2="270"/>
+                <line x1="175" y1="240" x2="200" y2="270"/>
+              </g>
+              <path d="M 140 24 L 150 56 L 150 118 L 250 158 L 250 172 L 150 142 L 150 200 L 198 224 L 198 234 L 150 220 L 150 250 L 140 260 L 130 250 L 130 220 L 82 234 L 82 224 L 130 200 L 130 142 L 30 172 L 30 158 L 130 118 L 130 56 Z"
+                    fill="url(#p5body)" stroke="rgba(14,14,12,0.35)" stroke-width="0.8"/>
+              <!-- timeline along fuselage with milestones -->
+              <line x1="140" y1="60" x2="140" y2="240" stroke="#0e0e0c" stroke-width="1" opacity="0.45"/>
+              <g fill="#0e0e0c" opacity="0.75">
+                <circle cx="140" cy="80" r="2.5"/><circle cx="140" cy="120" r="2.5"/><circle cx="140" cy="160" r="2.5"/><circle cx="140" cy="200" r="2.5"/>
+              </g>
+              <polygon points="140,250 134,238 146,238" fill="#c8462b"/>
+            </svg>
+            <span class="caption">Delivery schedule</span>
+          </div>
+        </div>
+        <div class="scroll-hint">Scroll to disassemble the change</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr />
+
+<!-- SOLUTION -->
+<section id="solution">
+  <div class="container">
+    <p class="label" style="color: rgba(248,247,244,0.3);">04 &mdash; The direction</p>
+    <p class="solution-one-liner reveal">
+      The next layer of advanced manufacturing isn&apos;t another system of record. It&apos;s a <em>decision intelligence layer</em> that predicts the operational ripple effects of an engineering change <em>before</em> they propagate.
+    </p>
+    <p class="solution-detail reveal">
+      An AI layer that reasons across the data already locked inside ERP, PLM and MES &mdash; projecting downstream impact on <strong>suppliers, tooling, machining, logistics, inspection, compliance and delivery</strong> at the speed of the change itself. It does not replace systems of record. It adds the layer the modern factory is still missing: <em>cross-functional foresight.</em>
+    </p>
+  </div>
+</section>
+
+<section id="closing">
+  <p class="closing-kicker">Structural &middot; cross-industry &middot; underpriced</p>
+  <h2 class="closing-title">
+    The bottleneck in advanced manufacturing is no longer machinery or data &mdash; it is <em>how quickly an organisation can understand its own decisions.</em>
+  </h2>
+</section>
+
+<button id="fs-btn" aria-label="Toggle fullscreen" title="Fullscreen (F)">
+  <svg id="fs-icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  <svg id="fs-icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+</button>
+
+<footer>
+  <span class="footer-mark">Engineering Decision Latency &middot; Executive Brief &middot; 2026</span>
+  <span class="footer-mark"><em>The bottleneck is understanding, not data.</em></span>
+</footer>
+
+<script>
+  const nav = document.getElementById('nav');
+  const darkIds = new Set(['concept','solution','closing']);
+  function onNavScroll() {
+    nav.classList.toggle('scrolled', window.scrollY > 30);
+    let current = '';
+    document.querySelectorAll('section').forEach(s => {
+      if (s.getBoundingClientRect().top < window.innerHeight * 0.35) current = s.id;
+    });
+    nav.classList.toggle('on-dark', darkIds.has(current));
+  }
+  window.addEventListener('scroll', onNavScroll, { passive: true });
+  onNavScroll();
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Exploded-view sticky scroll (from 66.html)
+  const track = document.querySelector('.anatomy-track');
+  const layers = document.querySelectorAll('#layers .layer');
+  const legRows = document.querySelectorAll('.leg-row');
+  const spread = [-340, -205, -68, 68, 205, 340];
+  const easeInOut = t => t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+
+  function tick() {
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const total = rect.height - vh;
+    const scrolled = Math.min(Math.max(-rect.top, 0), total);
+    const p = total > 0 ? scrolled / total : 0;
+    const eased = easeInOut(p);
+    layers.forEach((el, i) => {
+      const z = spread[i] * eased;
+      el.style.transform = `translateZ(${z}px)`;
+      const active = eased > (i / layers.length) * 0.9;
+      el.classList.toggle('show-caption', active && eased > 0.15);
+    });
+    const idx = Math.min(layers.length - 1, Math.floor(eased * layers.length));
+    legRows.forEach((r, i) => r.classList.toggle('on', i <= idx && eased > 0.05));
+  }
+  let rafPending = false;
+  function onScroll() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => { tick(); rafPending = false; });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  tick();
+
+  const fsBtn = document.getElementById('fs-btn');
+  const fsOpen = document.getElementById('fs-icon-open');
+  const fsClose = document.getElementById('fs-icon-close');
+  function toggleFs() {
+    if (!document.fullscreenElement) (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+    else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+  fsBtn.addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsOpen.style.display = on ? 'none' : '';
+    fsClose.style.display = on ? '' : 'none';
+  });
+  document.addEventListener('keydown', e => { if ((e.key==='f'||e.key==='F') && !/input|textarea/i.test(e.target.tagName)) toggleFs(); });
+</script>
+</body>
+</html>
