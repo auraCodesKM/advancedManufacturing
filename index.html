@@ -132,15 +132,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: 0; }
   .layer .caption { display: none; }
 }
 
-/* solution (dark) */
-#solution { background: var(--fg); color: var(--bg); }
-#solution .label { color: rgba(248,247,244,0.3); }
-#solution .label::after { background: rgba(248,247,244,0.12); }
-.solution-one-liner { font-family: var(--serif); font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 400; line-height: 1.5; margin-bottom: 3rem; color: rgba(248,247,244,0.9); }
+/* solution (light paper) */
+#solution { background: #fbfaf6; color: var(--fg); }
+#solution .label { color: var(--dim); }
+#solution .label::after { background: var(--border); }
+.solution-one-liner { font-family: var(--serif); font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 400; line-height: 1.5; margin-bottom: 3rem; color: var(--fg); }
 .solution-one-liner em { font-style: italic; color: var(--accent); }
-.solution-detail { font-family: var(--serif); font-size: 0.98rem; color: rgba(248,247,244,0.5); line-height: 1.9; max-width: 640px; padding-left: 2rem; border-left: 1px solid rgba(248,247,244,0.12); }
+.solution-detail { font-family: var(--serif); font-size: 0.98rem; color: var(--mid); line-height: 1.9; max-width: 640px; padding-left: 2rem; border-left: 1px solid var(--border); }
 .solution-detail em { color: var(--accent); font-style: italic; }
-.solution-detail strong { color: #f8f7f4; font-weight: 500; }
+.solution-detail strong { color: var(--fg); font-weight: 500; }
 
 /* closing */
 #closing { background: var(--fg); color: var(--bg); text-align: center; padding: 9rem 2rem; }
@@ -468,7 +468,7 @@ footer { padding: 2rem 3rem; border-top: 1px solid var(--border); display: flex;
 <!-- SOLUTION -->
 <section id="solution">
   <div class="container">
-    <p class="label" style="color: rgba(248,247,244,0.3);">04 &mdash; The direction</p>
+    <p class="label">04 &mdash; The direction</p>
     <p class="solution-one-liner reveal">
       The next layer of advanced manufacturing isn&apos;t another system of record. It&apos;s a <em>decision intelligence layer</em> that predicts the operational ripple effects of an engineering change <em>before</em> they propagate.
     </p>
@@ -497,7 +497,7 @@ footer { padding: 2rem 3rem; border-top: 1px solid var(--border); display: flex;
 
 <script>
   const nav = document.getElementById('nav');
-  const darkIds = new Set(['concept','solution','closing']);
+  const darkIds = new Set(['concept','closing']);
   function onNavScroll() {
     nav.classList.toggle('scrolled', window.scrollY > 30);
     let current = '';
